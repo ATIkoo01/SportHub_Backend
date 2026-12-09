@@ -16,6 +16,9 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from products import urls as product_urls
+from orders import urls as order_urls
+
 
 from drf_spectacular.views import (
     SpectacularAPIView,
@@ -35,4 +38,6 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui"
     ),
+    path("api/", include(product_urls)),
+    path("api/", include(order_urls)),
 ]
