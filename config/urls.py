@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include
 from products import urls as product_urls
 from orders import urls as order_urls
+from reviews import urls as review_urls
 
 
 from drf_spectacular.views import (
@@ -40,4 +41,5 @@ urlpatterns = [
     ),
     path("api/", include(product_urls)),
     path("api/", include(order_urls)),
+    path("api/", include(review_urls)),
 ]
