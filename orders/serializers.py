@@ -79,3 +79,39 @@ class OrderSerializer(serializers.ModelSerializer):
 
 class CheckoutSerializer(serializers.Serializer):
     shipping_address = serializers.CharField()
+
+
+
+class SellerOrderItemSerializer(serializers.ModelSerializer):
+    product_name = serializers.ReadOnlyField(source="product.name")
+    shop_name = serializers.ReadOnlyField(source="shop.name")
+    order_id = serializers.ReadOnlyField(source="order.id")
+    shipping_address = serializers.ReadOnlyField(
+        source="order.shipping_address"
+    )
+
+    class Meta:
+        model = OrderItem
+        fields = [
+            "id",
+            "order_id",
+            "product",
+            "product_name",
+            "shop",
+            "shop_name",
+            "quantity",
+            "price",
+            "status",
+            "shipping_address",
+        ]
+        read_only_fields = [
+            "id",
+            "order_id",
+            "product",
+            "product_name",
+            "shop",
+            "shop_name",
+            "quantity",
+            "price",
+            "shipping_address",
+        ]

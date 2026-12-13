@@ -12,6 +12,7 @@ from .serializers import (
     CartItemSerializer,
     OrderSerializer,
     CheckoutSerializer,
+    SellerOrderItemSerializer,
 )
 from products.models import Product
 
@@ -223,3 +224,85 @@ class CartViewSet(viewsets.GenericViewSet):
             OrderSerializer(order).data,
             status=status.HTTP_201_CREATED
         )
+
+
+class OrderViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = OrderSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return (
+            Order.objects
+            .filter(user=self.request.user)
+            .prefetch_related("items__product", "items__shop")
+            .order_by("-created_at")
+        )
+
+
+class SellerOrderItemViewSet(viewsets.ModelViewSet):
+    serializer_class = SellerOrderItemSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        if user.role != "seller":
+            return OrderItem.objects.none()
+
+        return (
+            OrderItem.objects
+            .filter(shop__seller=user)
+            .select_related(
+                "order",
+                "product",
+                "shop"
+            )
+            .order_by("-order__created_at")
+        )
+
+    def partial_update(self, request, *args, **kwargs):
+        item = self.get_object()
+
+        new_status = request.data.get("status")
+
+        allowed_statuses = [
+            OrderItem.Status.PENDING,
+            OrderItem.Status.CONFIRMED,
+            OrderItem.Status.SHIPPED,
+            OrderItem.Status.DELIVERED,
+            OrderItem.Status.CANCELLED,
+        ]
+
+        if new_status not in allowed_statuses:
+            return Response(
+                {"error": "Недопустимый статус заказа."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        allowed_transitions = {
+            OrderItem.Status.PENDING: [
+                OrderItem.Status.CONFIRMED,
+                OrderItem.Status.CANCELLED,
+            ],
+            OrderItem.Status.CONFIRMED: [
+                OrderItem.Status.SHIPPED,
+                OrderItem.Status.CANCELLED,
+            ],
+            OrderItem.Status.SHIPPED: [
+                OrderItem.Status.DELIVERED,
+            ],
+            OrderItem.Status.DELIVERED: [],
+            OrderItem.Status.CANCELLED: [],
+        }
+
+        if new_status not in allowed_transitions[item.status]:
+            return Response(
+                {"error": "Нельзя изменить статус на выбранный."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        item.status = new_status
+        item.save(update_fields=["status"])
+
+        return Response(self.get_serializer(item).data)
